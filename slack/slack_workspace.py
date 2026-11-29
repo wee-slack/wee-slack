@@ -512,6 +512,9 @@ class SlackWorkspace(SlackBuffer):
                 channel_infos[channel_count["id"]]["last_read"] = channel_count[
                     "last_read"
                 ]
+                channel_infos[channel_count["id"]]["latest"] = channel_count[  # pyright: ignore [reportGeneralTypeIssues]
+                    "latest"
+                ]
 
         im_infos: Dict[str, SlackClientUserbootIm] = {
             im["id"]: im for im in user_boot["ims"]
