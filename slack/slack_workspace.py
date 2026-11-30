@@ -588,6 +588,7 @@ class SlackWorkspace(SlackBuffer):
                 slack_buffer.set_hotlist()
                 for slack_buffer in shared.buffers.values()
                 if isinstance(slack_buffer, SlackMessageBuffer)
+                and slack_buffer.workspace is self
             )
         )
 
