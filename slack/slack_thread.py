@@ -47,6 +47,10 @@ class SlackThread(SlackMessageBuffer):
     def last_read(self) -> SlackTs:
         return self.parent.last_read
 
+    @property
+    def last_logged_key(self) -> str:
+        return f"{super().last_logged_key}.{self.parent.ts}"
+
     def get_name_and_buffer_props(self) -> Tuple[str, Dict[str, str]]:
         conversation_name = self.parent.conversation.name_with_prefix("full_name")
         name = f"{conversation_name}.${self.parent.hash}"
