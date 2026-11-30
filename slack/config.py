@@ -241,6 +241,13 @@ class SlackConfigSectionLook:
             True,
         )
 
+        self.max_concurrent_requests = WeeChatOption(
+            self._section,
+            "max_concurrent_requests",
+            "maximum number of requests to Slack that are in progress at the same time; further requests wait until one has finished",
+            20,
+        )
+
         self.muted_conversations_notify: WeeChatOption[
             Literal["none", "personal_highlights", "all_highlights", "all"]
         ] = WeeChatOption(

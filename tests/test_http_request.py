@@ -292,3 +292,30 @@ def test_http_request_ratelimit(mock_method: MagicMock):
     with pytest.raises(StopIteration) as excinfo:
         coroutine.send(None)
     assert excinfo.value.value == "response"
+
+
+@patch.object(weechat, "hook_url")
+def test_http_request_max_concurrent(mock_method: MagicMock):
+    from slack import http
+    from slack.shared import shared
+    from slack.task import create_task
+
+    shared.config.look.max_concurrent_requests.value = 2
+    try:
+        tasks = [create_task(http_request(f"http://{i}", {}, 1)) for i in range(5)]
+        assert mock_method.call_count == 2
+        assert http.active_requests == 2
+
+        for expected_calls in (3, 4, 5, 5, 5):
+            future_id = mock_method.call_args_list[
+                len([task for task in tasks if task.done()])
+            ].args[4]
+            weechat_task_cb(
+                future_id, "", {}, {"response_code": "200", "headers": "", "output": ""}
+            )
+            assert mock_method.call_count == expected_calls
+
+        assert all(task.done() for task in tasks)
+        assert http.active_requests == 0
+    finally:
+        shared.config.look.max_concurrent_requests.value = 20
