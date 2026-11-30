@@ -463,7 +463,21 @@ class SlackConversation(SlackMessageBuffer):
                 self, self.last_printed_ts, inclusive=False
             )
         else:
-            return await self.api.fetch_conversations_history(self)
+            history = await self.api.fetch_conversations_history(self)
+            last_logged = shared.last_logged.get(self.last_logged_key)
+            if (
+                shared.config.look.log_unread_history.value != "always"
+                and last_logged is not None
+                and history["has_more"]
+                and history["messages"]
+                and SlackTs(history["messages"][-1]["ts"]) > SlackTs(last_logged)
+            ):
+                # There are more messages since the last logged message than
+                # fit in one page, so fetch all of them to not leave a gap
+                return await self.api.fetch_conversations_history_after(
+                    self, SlackTs(last_logged), inclusive=False
+                )
+            return history
 
     async def set_hotlist(self):
         if self.last_printed_ts is not None:

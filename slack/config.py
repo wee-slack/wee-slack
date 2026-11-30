@@ -241,6 +241,13 @@ class SlackConfigSectionLook:
             True,
         )
 
+        self.load_history_on_connect = WeeChatOption(
+            self._section,
+            "load_history_on_connect",
+            "load the history of all open conversations after connecting, instead of only the ones with unread messages, so messages received while disconnected are printed and logged even if they are already read; this makes connecting slower",
+            False,
+        )
+
         self.log_unread_history: WeeChatOption[Literal["always", "once", "never"]] = (
             WeeChatOption(
                 self._section,

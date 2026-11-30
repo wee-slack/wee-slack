@@ -611,10 +611,9 @@ class SlackWorkspace(SlackBuffer):
     async def _load_unread_conversations(self):
         open_conversations = list(self.open_conversations.values())
         for conversation in open_conversations:
-            if (
-                conversation.hotlist_tss
-                and not conversation.muted
-                and self.is_connected
+            if self.is_connected and (
+                shared.config.look.load_history_on_connect.value
+                or (conversation.hotlist_tss and not conversation.muted)
             ):
                 await conversation.fill_history()
                 # TODO: Better sleep heuristic
