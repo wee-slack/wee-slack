@@ -29,6 +29,7 @@ from websocket import (
 )
 
 from slack.error import (
+    SlackApiError,
     SlackError,
     SlackRtmError,
     store_and_format_exception,
@@ -201,7 +202,23 @@ class SlackBots(SlackItem[SlackBot, SlackBotInfo]):
     async def _fetch_items_info(
         self, item_ids: Iterable[str]
     ) -> Dict[str, SlackBotInfo]:
-        response = await self.workspace.api.fetch_bots_info(item_ids)
+        item_ids = list(item_ids)
+        try:
+            response = await self.workspace.api.fetch_bots_info(item_ids)
+        except SlackApiError as e:
+            if e.response["error"] != "bots_not_found":
+                raise
+            # The request fails if any of the bots aren't found
+            if len(item_ids) == 1:
+                return {}
+            items_info = await gather(
+                *(self._fetch_items_info([item_id]) for item_id in item_ids)
+            )
+            return {
+                item_id: info
+                for item_info in items_info
+                for item_id, info in item_info.items()
+            }
         return {info["id"]: info for info in response["bots"]}
 
     async def _create_item_from_info(self, item_info: SlackBotInfo) -> SlackBot:
