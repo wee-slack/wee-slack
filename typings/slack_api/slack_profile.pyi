@@ -46,7 +46,7 @@ class SlackProfileCommon(TypedDict):
     image_512: NotRequired[str]
     image_1024: NotRequired[str]
     status_text_canonical: NotRequired[Optional[str]]
-    team: str
+    team: NotRequired[str]
 
 @final
 class SlackProfilePerson(SlackProfileCommon):
