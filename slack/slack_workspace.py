@@ -615,7 +615,13 @@ class SlackWorkspace(SlackBuffer):
                 shared.config.look.load_history_on_connect.value
                 or (conversation.hotlist_tss and not conversation.muted)
             ):
-                await conversation.fill_history()
+                try:
+                    await conversation.fill_history()
+                except Exception as e:
+                    name = conversation.name_with_prefix("short_name_without_padding")
+                    print_error(
+                        f'Failed loading history for "{name}" in workspace "{self.name}": {store_and_format_exception(e)}'
+                    )
                 # TODO: Better sleep heuristic
                 sleep_duration = (
                     20000 if conversation.display_thread_replies() else 1000
