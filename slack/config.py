@@ -234,6 +234,14 @@ class SlackConfigSectionLook:
             "*",
         )
 
+        self.input_format: WeeChatOption[Literal["mrkdwn", "markdown"]] = WeeChatOption(
+            self._section,
+            "input_format",
+            "format of the messages you send: mrkdwn = the markup used by Slack, e.g. *bold*, _italic_ and <https://example.com|label>; markdown = standard Markdown, e.g. **bold**, *italic* and [label](https://example.com), which Slack converts; /me messages and edits of existing messages always use mrkdwn",
+            "mrkdwn",
+            string_values=("mrkdwn", "markdown"),
+        )
+
         self.leave_channel_on_buffer_close = WeeChatOption(
             self._section,
             "leave_channel_on_buffer_close",

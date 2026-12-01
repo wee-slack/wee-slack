@@ -450,20 +450,21 @@ class SlackMessageBuffer(SlackBuffer):
         # either broadcast or me_message is set
         message_type: Literal["standard", "broadcast", "me_message"] = "standard",
     ):
-        linkified_text = await self.linkify_text(text)
         if message_type == "me_message":
             await self.api.chat_command(
                 conversation=self.conversation,
                 command="/me",
-                text=linkified_text,
+                text=await self.linkify_text(text),
                 thread_ts=thread_ts,
             )
         else:
+            markdown = shared.config.look.input_format.value == "markdown"
             await self.api.chat_post_message(
                 conversation=self.conversation,
-                text=linkified_text,
+                text=await self.linkify_text(text, markdown),
                 thread_ts=thread_ts,
                 broadcast=message_type == "broadcast",
+                markdown=markdown,
             )
 
     async def send_change_reaction(
@@ -501,7 +502,7 @@ class SlackMessageBuffer(SlackBuffer):
             else:
                 print_error("The regex didn't match any part of the message")
 
-    async def linkify_text(self, text: str) -> str:
+    async def linkify_text(self, text: str, markdown: bool = False) -> str:
         users = await gather(*self.workspace.users.values(), return_exceptions=True)
         nick_to_user_id = {
             user.nick.raw_nick: user.id
@@ -538,6 +539,12 @@ class SlackMessageBuffer(SlackBuffer):
                 .replace("\x1d", "_")
             )
             return re.sub(linkify_regex, linkify_word, escaped_text, flags=re.UNICODE)
+
+        if markdown:
+            # Slack converts the text, so only replace the WeeChat formatting
+            # chars and the mentions
+            markdown_text = text.replace("\x02", "**").replace("\x1d", "_")
+            return re.sub(linkify_regex, linkify_word, markdown_text, flags=re.UNICODE)
 
         def format_link(url: str, label: Optional[str]) -> str:
             if label is None:

@@ -487,11 +487,12 @@ class SlackApi(SlackApiCommon):
         text: str,
         thread_ts: Optional[SlackTs] = None,
         broadcast: bool = False,
+        markdown: bool = False,
     ):
         method = "chat.postMessage"
         params: Params = {
             "channel": conversation.id,
-            "text": text,
+            "markdown_text" if markdown else "text": text,
             "as_user": True,
             "link_names": True,
         }
