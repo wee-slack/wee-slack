@@ -532,6 +532,10 @@ class SlackWorkspace(SlackBuffer):
                     self.team_is_org_level
                     or "internal_team_ids" not in channel
                     or self.id in channel["internal_team_ids"]
+                    or (
+                        not channel["internal_team_ids"]
+                        and channel["context_team_id"] == self.id
+                    )
                 )
             ]
             + [count["id"] for count in channel_counts if count["has_unreads"]]
