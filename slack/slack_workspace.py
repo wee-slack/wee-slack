@@ -617,11 +617,7 @@ class SlackWorkspace(SlackBuffer):
                 and self.is_connected
             ):
                 await conversation.fill_history()
-                # TODO: Better sleep heuristic
-                sleep_duration = (
-                    20000 if conversation.display_thread_replies() else 1000
-                )
-                await sleep(sleep_duration)
+                await sleep(1000)
 
     async def _connect_ws(self, url: str):
         proxy = Proxy()

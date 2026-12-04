@@ -141,6 +141,7 @@ weechat.string_eval_expression = string_eval_expression
 shared.weechat_version = 0x03080000
 shared.weechat_callbacks = {}
 shared.standard_emojis = load_standard_emojis()
+shared.config = SlackConfig()
 
 color_channel_mention = "<[color:<[config_color:channel_mention]>]>"
 color_user_mention = "<[color:<[config_color:user_mention]>]>"
