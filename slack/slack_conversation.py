@@ -39,6 +39,7 @@ if TYPE_CHECKING:
     from slack_api.slack_client_userboot import SlackClientUserbootIm
     from slack_api.slack_conversations_info import SlackConversationsInfo, SlackTopic
     from slack_api.slack_users_conversations import SlackUsersConversationsNotIm
+    from slack_api.slack_users_prefs import NotificationType
     from slack_rtm.slack_rtm_message import (
         SlackMessageChanged,
         SlackMessageDeleted,
@@ -274,6 +275,18 @@ class SlackConversation(SlackMessageBuffer):
     @property
     def muted(self) -> bool:
         return self.id in self.workspace.muted_channels
+
+    @property
+    def notify_level(self) -> NotificationType:
+        if self.type == "im":
+            return self.workspace.global_notify_level
+        level = self.workspace.channel_notify_levels.get(self.id)
+        if level is not None:
+            return level
+        elif self.type == "mpim":
+            return self.workspace.global_mpdm_notify_level
+        else:
+            return self.workspace.global_notify_level
 
     @property
     def im_user_id(self) -> Optional[str]:

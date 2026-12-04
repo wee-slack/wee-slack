@@ -251,6 +251,13 @@ class SlackConfigSectionLook:
             string_values=("none", "personal_highlights", "all_highlights", "all"),
         )
 
+        self.slack_notify_levels = WeeChatOption(
+            self._section,
+            "slack_notify_levels",
+            "use the notification level set in Slack for each conversation (with the global level as fallback) to decide the notify level of messages: all new messages = notify as private messages; mentions = only notify for highlights (and direct messages); nothing = don't notify for highlights either; doesn't apply to muted conversations or thread buffers",
+            False,
+        )
+
         self.notify_subscribed_threads: WeeChatOption[
             Literal["auto", "unless_thread_buffer", "always", "never"]
         ] = WeeChatOption(

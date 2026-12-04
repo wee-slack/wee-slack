@@ -53,7 +53,7 @@ if TYPE_CHECKING:
     from slack_api.slack_usergroups_info import SlackUsergroupInfo
     from slack_api.slack_users_conversations import SlackUsersConversations
     from slack_api.slack_users_info import SlackUserInfo
-    from slack_api.slack_users_prefs import AllNotificationsPrefs
+    from slack_api.slack_users_prefs import AllNotificationsPrefs, NotificationType
     from slack_rtm.slack_rtm_message import SlackRtmMessage, SlackSubteam
     from typing_extensions import Literal
 
@@ -93,6 +93,9 @@ SlackItemInfo = TypeVar(
     SlackBotInfo,
     Union[SlackUsergroupInfo, SlackSubteam],
 )
+
+
+notify_levels = ("everything", "mentions_dms", "nothing")
 
 
 class SlackItem(
@@ -253,6 +256,9 @@ class SlackWorkspace(SlackBuffer):
         self.usergroups_member: Set[str] = set()
         self.muted_channels: Set[str] = set()
         self.global_keywords_regex: Optional[re.Pattern[str]] = None
+        self.channel_notify_levels: Dict[str, NotificationType] = {}
+        self.global_notify_level: NotificationType = "mentions_dms"
+        self.global_mpdm_notify_level: NotificationType = "everything"
         self.custom_emojis: Dict[str, str] = {}
         self.max_users_per_fetch_request = 512
 
@@ -426,14 +432,25 @@ class SlackWorkspace(SlackBuffer):
                 if prefs.get("muted")
             )
             self._set_muted_channels(new_muted_channels)
+            self.channel_notify_levels = {
+                channel_id: prefs["desktop"]
+                for channel_id, prefs in channels_prefs.items()
+                if prefs.get("desktop") in notify_levels
+            }
         else:
             print_error(
                 f'No channels notification prefs found for workspace "{self.name}"'
             )
 
-        global_keywords_str = all_notifications_prefs.get("global", {}).get(
-            "global_keywords"
-        )
+        global_prefs = all_notifications_prefs.get("global", {})
+        global_desktop = global_prefs.get("global_desktop")
+        if global_desktop in notify_levels:
+            self.global_notify_level = global_desktop
+        global_mpdm_desktop = global_prefs.get("global_mpdm_desktop")
+        if global_mpdm_desktop in notify_levels:
+            self.global_mpdm_notify_level = global_mpdm_desktop
+
+        global_keywords_str = global_prefs.get("global_keywords")
         if global_keywords_str:
             global_keywords = set(global_keywords_str.split(","))
             regex_words = "|".join(re.escape(keyword) for keyword in global_keywords)
