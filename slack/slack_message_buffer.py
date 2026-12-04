@@ -53,6 +53,23 @@ def hdata_line_ts(line_pointer: str) -> Optional[SlackTs]:
     return None
 
 
+SLACK_LINK_REGEX = re.compile(r"<((?:https?://|mailto:)[^\s<>|]+)(?:\|([^<>\n]+))?>")
+
+
+def split_slack_links(text: str) -> List[Union[str, Tuple[str, Optional[str]]]]:
+    """Split text into plain text and (url, label) for links like <url|label>"""
+    parts: List[Union[str, Tuple[str, Optional[str]]]] = []
+    pos = 0
+    for match in SLACK_LINK_REGEX.finditer(text):
+        if match.start() > pos:
+            parts.append(text[pos : match.start()])
+        parts.append((match.group(1), match.group(2)))
+        pos = match.end()
+    if pos < len(text):
+        parts.append(text[pos:])
+    return parts
+
+
 def tags_set_notify_none(tags: List[str]) -> List[str]:
     notify_tags = {"notify_highlight", "notify_message", "notify_private"}
     tags = [tag for tag in tags if tag not in notify_tags]
@@ -485,13 +502,6 @@ class SlackMessageBuffer(SlackBuffer):
                 print_error("The regex didn't match any part of the message")
 
     async def linkify_text(self, text: str) -> str:
-        escaped_text = (
-            htmlescape(text)
-            # Replace some WeeChat formatting chars with Slack formatting chars
-            .replace("\x02", "*")
-            .replace("\x1d", "_")
-        )
-
         users = await gather(*self.workspace.users.values(), return_exceptions=True)
         nick_to_user_id = {
             user.nick.raw_nick: user.id
@@ -519,7 +529,25 @@ class SlackMessageBuffer(SlackBuffer):
             return word
 
         linkify_regex = r"(?:^|(?<=\s))(@|#)([\w\(\)\'.-]+)"
-        return re.sub(linkify_regex, linkify_word, escaped_text, flags=re.UNICODE)
+
+        def linkify_plain_text(plain_text: str) -> str:
+            escaped_text = (
+                htmlescape(plain_text)
+                # Replace some WeeChat formatting chars with Slack formatting chars
+                .replace("\x02", "*")
+                .replace("\x1d", "_")
+            )
+            return re.sub(linkify_regex, linkify_word, escaped_text, flags=re.UNICODE)
+
+        def format_link(url: str, label: Optional[str]) -> str:
+            if label is None:
+                return f"<{htmlescape(url)}>"
+            return f"<{htmlescape(url)}|{htmlescape(label)}>"
+
+        return "".join(
+            linkify_plain_text(part) if isinstance(part, str) else format_link(*part)
+            for part in split_slack_links(text)
+        )
 
     async def process_input(self, input_data: str):
         special = re.match(
