@@ -150,7 +150,7 @@ def is_not_found_error(e: Union[SlackApiError, SlackError]) -> bool:
     return (
         isinstance(e, SlackApiError)
         and e.response["error"]
-        in ["channel_not_found", "user_not_found", "bot_not_found"]
+        in ["channel_not_found", "user_not_found", "bot_not_found", "bots_not_found"]
         or isinstance(e, SlackError)
         and e.error in ["item_not_found", "usergroup_not_found"]
     )
