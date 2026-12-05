@@ -966,7 +966,11 @@ class SlackMessage:
         text = await self._render_message(rerender=rerender)
         thread_prefix = self._create_thread_prefix(context)
         thread_info = self._create_thread_string() if context == "conversation" else ""
-        return thread_prefix + text + thread_info
+        rendered = thread_prefix + text + thread_info
+        multiline_prefix = shared.config.look.multiline_prefix.value
+        if multiline_prefix:
+            rendered = rendered.replace("\n", "\n" + multiline_prefix)
+        return rendered
 
     def _resolve_ref(
         self, item_id: str, fallback_name: Optional[str]

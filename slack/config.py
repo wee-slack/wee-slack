@@ -241,6 +241,13 @@ class SlackConfigSectionLook:
             True,
         )
 
+        self.multiline_prefix = WeeChatOption(
+            self._section,
+            "multiline_prefix",
+            'text inserted at the start of each line after the first in multi-line messages, to set them apart from the next message, e.g. "· "; empty to insert nothing',
+            "",
+        )
+
         self.muted_conversations_notify: WeeChatOption[
             Literal["none", "personal_highlights", "all_highlights", "all"]
         ] = WeeChatOption(
