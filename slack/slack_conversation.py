@@ -165,6 +165,8 @@ class SlackConversation(SlackMessageBuffer):
         super().__init__()
         self._workspace = workspace
         self._info = info
+        latest = info.get("latest")
+        self._latest = SlackTs(latest if isinstance(latest, str) else "0.0")
         self._is_joined: bool = False
         self._members: Optional[List[str]] = None
         self._im_user: Optional[SlackUser] = None
@@ -387,6 +389,7 @@ class SlackConversation(SlackMessageBuffer):
             "localvar_set_server": self.workspace.name,
             "localvar_set_workspace": self.workspace.name,
             "localvar_set_slack_muted": "1" if self.muted else "0",
+            "localvar_set_slack_latest": str(self._latest.major),
             "localvar_set_completion_default_template": "${weechat.completion.default_template}|%(slack_channels)|%(slack_emojis)",
             **im_localvars,
         }
@@ -699,6 +702,15 @@ class SlackConversation(SlackMessageBuffer):
     async def add_new_message(self, message: SlackMessage):
         # TODO: Remove old messages
         self._add_or_update_message(message)
+
+        if message.ts > self._latest:
+            self._latest = message.ts
+            if self.buffer_pointer:
+                weechat.buffer_set(
+                    self.buffer_pointer,
+                    "localvar_set_slack_latest",
+                    str(self._latest.major),
+                )
 
         parent_message = message.parent_message
         if parent_message:
