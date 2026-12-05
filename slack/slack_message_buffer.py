@@ -53,6 +53,23 @@ def hdata_line_ts(line_pointer: str) -> Optional[SlackTs]:
     return None
 
 
+SLACK_LINK_REGEX = re.compile(r"<((?:https?://|mailto:)[^\s<>|]+)(?:\|([^<>\n]+))?>")
+
+
+def split_slack_links(text: str) -> List[Union[str, Tuple[str, Optional[str]]]]:
+    """Split text into plain text and (url, label) for links like <url|label>"""
+    parts: List[Union[str, Tuple[str, Optional[str]]]] = []
+    pos = 0
+    for match in SLACK_LINK_REGEX.finditer(text):
+        if match.start() > pos:
+            parts.append(text[pos : match.start()])
+        parts.append((match.group(1), match.group(2)))
+        pos = match.end()
+    if pos < len(text):
+        parts.append(text[pos:])
+    return parts
+
+
 def tags_set_notify_none(tags: List[str]) -> List[str]:
     notify_tags = {"notify_highlight", "notify_message", "notify_private"}
     tags = [tag for tag in tags if tag not in notify_tags]
@@ -433,20 +450,21 @@ class SlackMessageBuffer(SlackBuffer):
         # either broadcast or me_message is set
         message_type: Literal["standard", "broadcast", "me_message"] = "standard",
     ):
-        linkified_text = await self.linkify_text(text)
         if message_type == "me_message":
             await self.api.chat_command(
                 conversation=self.conversation,
                 command="/me",
-                text=linkified_text,
+                text=await self.linkify_text(text),
                 thread_ts=thread_ts,
             )
         else:
+            markdown = shared.config.look.input_format.value == "markdown"
             await self.api.chat_post_message(
                 conversation=self.conversation,
-                text=linkified_text,
+                text=await self.linkify_text(text, markdown),
                 thread_ts=thread_ts,
                 broadcast=message_type == "broadcast",
+                markdown=markdown,
             )
 
     async def send_change_reaction(
@@ -484,14 +502,7 @@ class SlackMessageBuffer(SlackBuffer):
             else:
                 print_error("The regex didn't match any part of the message")
 
-    async def linkify_text(self, text: str) -> str:
-        escaped_text = (
-            htmlescape(text)
-            # Replace some WeeChat formatting chars with Slack formatting chars
-            .replace("\x02", "*")
-            .replace("\x1d", "_")
-        )
-
+    async def linkify_text(self, text: str, markdown: bool = False) -> str:
         users = await gather(*self.workspace.users.values(), return_exceptions=True)
         nick_to_user_id = {
             user.nick.raw_nick: user.id
@@ -519,7 +530,31 @@ class SlackMessageBuffer(SlackBuffer):
             return word
 
         linkify_regex = r"(?:^|(?<=\s))(@|#)([\w\(\)\'.-]+)"
-        return re.sub(linkify_regex, linkify_word, escaped_text, flags=re.UNICODE)
+
+        def linkify_plain_text(plain_text: str) -> str:
+            escaped_text = (
+                htmlescape(plain_text)
+                # Replace some WeeChat formatting chars with Slack formatting chars
+                .replace("\x02", "*")
+                .replace("\x1d", "_")
+            )
+            return re.sub(linkify_regex, linkify_word, escaped_text, flags=re.UNICODE)
+
+        if markdown:
+            # Slack converts the text, so only replace the WeeChat formatting
+            # chars and the mentions
+            markdown_text = text.replace("\x02", "**").replace("\x1d", "_")
+            return re.sub(linkify_regex, linkify_word, markdown_text, flags=re.UNICODE)
+
+        def format_link(url: str, label: Optional[str]) -> str:
+            if label is None:
+                return f"<{htmlescape(url)}>"
+            return f"<{htmlescape(url)}|{htmlescape(label)}>"
+
+        return "".join(
+            linkify_plain_text(part) if isinstance(part, str) else format_link(*part)
+            for part in split_slack_links(text)
+        )
 
     async def process_input(self, input_data: str):
         special = re.match(
