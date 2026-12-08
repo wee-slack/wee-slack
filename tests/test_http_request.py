@@ -356,3 +356,32 @@ def test_http_request_cancelled_while_waiting(mock_method: MagicMock):
         assert not http.waiting_requests
     finally:
         shared.config.look.max_concurrent_requests.value = 20
+
+
+@patch.object(weechat, "hook_url")
+def test_http_request_raise_max_concurrent(mock_method: MagicMock):
+    from slack import http
+    from slack.shared import shared
+    from slack.task import create_task
+
+    shared.config.look.max_concurrent_requests.value = 1
+    try:
+        tasks = [create_task(http_request(f"http://{i}", {}, 1)) for i in range(3)]
+        assert mock_method.call_count == 1
+
+        shared.config.look.max_concurrent_requests.value = 3
+        http.wake_waiting_requests()
+        assert mock_method.call_count == 3
+        assert http.active_requests == 3
+
+        for call in mock_method.call_args_list:
+            weechat_task_cb(
+                call.args[4],
+                "",
+                {},
+                {"response_code": "200", "headers": "", "output": ""},
+            )
+        assert all(task.done() for task in tasks)
+        assert http.active_requests == 0
+    finally:
+        shared.config.look.max_concurrent_requests.value = 20

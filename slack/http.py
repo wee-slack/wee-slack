@@ -38,11 +38,17 @@ async def acquire_request_slot():
 def release_request_slot():
     global active_requests
     active_requests -= 1
-    while waiting_requests:
+    wake_waiting_requests()
+
+
+def wake_waiting_requests():
+    while (
+        waiting_requests
+        and active_requests < shared.config.look.max_concurrent_requests.value
+    ):
         future = waiting_requests.pop(0)
         if future.id in shared.active_futures:
             weechat_task_cb(future.id)
-            break
 
 
 def available_file_descriptors():
