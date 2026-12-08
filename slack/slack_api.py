@@ -210,7 +210,11 @@ class SlackApi(SlackApiCommon):
         return response
 
     async def fetch_conversations_history_after(
-        self, conversation: SlackConversation, oldest: SlackTs, inclusive: bool
+        self,
+        conversation: SlackConversation,
+        oldest: SlackTs,
+        inclusive: bool,
+        limit: Optional[int] = None,
     ):
         method = "conversations.history"
         params: Params = {
@@ -219,7 +223,7 @@ class SlackApi(SlackApiCommon):
             "inclusive": inclusive,
         }
         response: SlackConversationsHistoryResponse = await self._fetch_list(
-            method, "messages", params
+            method, "messages", params, limit
         )
         if response["ok"] is False:
             raise SlackApiError(self.workspace, method, response, params)

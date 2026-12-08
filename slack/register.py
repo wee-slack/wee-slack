@@ -9,6 +9,7 @@ import weechat
 from slack.commands import register_commands
 from slack.completions import register_completions
 from slack.config import SlackConfig
+from slack.log import print_error
 from slack.shared import shared
 from slack.slack_emoji import load_standard_emojis
 from slack.slack_message_buffer import SlackMessageBuffer
@@ -30,17 +31,29 @@ def last_logged_path() -> str:
 def load_last_logged():
     try:
         with open(last_logged_path()) as f:
-            shared.last_logged = json.load(f)
+            loaded: object = json.load(f)
     except (OSError, ValueError):
+        loaded = {}
+    if isinstance(loaded, dict) and all(
+        isinstance(key, str) and isinstance(value, str)
+        for key, value in loaded.items()  # pyright: ignore [reportUnknownVariableType]
+    ):
+        shared.last_logged = loaded  # pyright: ignore [reportUnknownMemberType]
+    else:
+        print_error(f"Ignoring invalid {last_logged_path()}")
         shared.last_logged = {}
 
 
 def save_last_logged():
     if shared.last_logged_changed:
         tmp_path = last_logged_path() + ".tmp"
-        with open(tmp_path, "w") as f:
-            json.dump(shared.last_logged, f)
-        os.replace(tmp_path, last_logged_path())
+        try:
+            with open(tmp_path, "w") as f:
+                json.dump(shared.last_logged, f)
+            os.replace(tmp_path, last_logged_path())
+        except OSError as e:
+            print_error(f"Failed to save {last_logged_path()}: {e}")
+        # Don't retry every minute; the next change saves it again
         shared.last_logged_changed = False
 
 
