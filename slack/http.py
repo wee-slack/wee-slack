@@ -3,14 +3,52 @@ from __future__ import annotations
 import os
 import resource
 from io import StringIO
-from typing import Dict, Tuple
+from typing import Dict, List, Tuple
 
 import weechat
 
 from slack.error import HttpError
 from slack.log import DebugMessageType, LogLevel, log
-from slack.task import FutureProcess, FutureUrl, sleep, weechat_task_cb
+from slack.shared import shared
+from slack.task import Future, FutureProcess, FutureUrl, sleep, weechat_task_cb
 from slack.util import get_callback_name
+
+active_requests: int = 0
+waiting_requests: List[Future[object]] = []
+
+
+async def acquire_request_slot():
+    global active_requests
+    while active_requests >= shared.config.look.max_concurrent_requests.value:
+        future = Future[object]()
+        waiting_requests.append(future)
+        try:
+            await future
+        finally:
+            # If the task is cancelled while waiting, don't let a released slot
+            # be given to it
+            if not future.done():
+                if future in waiting_requests:
+                    waiting_requests.remove(future)
+                shared.active_futures.pop(future.id, None)
+                shared.active_tasks.pop(future.id, None)
+    active_requests += 1
+
+
+def release_request_slot():
+    global active_requests
+    active_requests -= 1
+    wake_waiting_requests()
+
+
+def wake_waiting_requests():
+    while (
+        waiting_requests
+        and active_requests < shared.config.look.max_concurrent_requests.value
+    ):
+        future = waiting_requests.pop(0)
+        if future.id in shared.active_futures:
+            weechat_task_cb(future.id)
 
 
 def available_file_descriptors():
@@ -120,12 +158,18 @@ async def http_request(
         f"requesting: {url}, {options.get('postfields')}",
     )
     try:
-        if hasattr(weechat, "hook_url"):
-            http_status, headers, body = await http_request_url(url, options, timeout)
-        else:
-            http_status, headers, body = await http_request_process(
-                url, options, timeout
-            )
+        await acquire_request_slot()
+        try:
+            if hasattr(weechat, "hook_url"):
+                http_status, headers, body = await http_request_url(
+                    url, options, timeout
+                )
+            else:
+                http_status, headers, body = await http_request_process(
+                    url, options, timeout
+                )
+        finally:
+            release_request_slot()
         if http_status >= 500:
             raise HttpError(url, options, None, http_status, body)
     except HttpError as e:

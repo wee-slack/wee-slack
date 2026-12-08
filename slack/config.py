@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING, Callable, Optional, Tuple
 
 import weechat
 
+from slack.http import wake_waiting_requests
 from slack.log import print_error
 from slack.shared import shared
 from slack.slack_conversation import invalidate_nicklists, update_buffer_props
@@ -241,6 +242,15 @@ class SlackConfigSectionLook:
             True,
         )
 
+        self.max_concurrent_requests = WeeChatOption(
+            self._section,
+            "max_concurrent_requests",
+            "maximum number of requests to Slack that are in progress at the same time; further requests wait until one has finished",
+            20,
+            min_value=1,
+            callback_change=self.config_change_max_concurrent_requests_cb,
+        )
+
         self.muted_conversations_notify: WeeChatOption[
             Literal["none", "personal_highlights", "all_highlights", "all"]
         ] = WeeChatOption(
@@ -329,6 +339,11 @@ class SlackConfigSectionLook:
             get_callback_name(self.config_change_nick_colors_cb),
             "",
         )
+
+    def config_change_max_concurrent_requests_cb(
+        self, option: WeeChatOption[WeeChatOptionType], parent_changed: bool
+    ):
+        wake_waiting_requests()
 
     def config_change_color_nicks_in_nicklist_cb(
         self, option: WeeChatOption[WeeChatOptionType], parent_changed: bool
