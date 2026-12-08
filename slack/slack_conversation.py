@@ -88,6 +88,18 @@ def hash_from_ts(ts: SlackTs) -> str:
     return sha1_hex(str(ts))
 
 
+def latest_ts_from_info(info: Mapping[str, object]) -> str:
+    # client.counts gives the ts, conversations.info the latest message
+    latest = info.get("latest")
+    if isinstance(latest, str):
+        return latest
+    if isinstance(latest, dict):
+        ts = latest.get("ts")  # pyright: ignore [reportUnknownMemberType, reportUnknownVariableType]
+        if isinstance(ts, str):
+            return ts
+    return "0.0"
+
+
 class SlackConversationMessageHashes(Dict[SlackTs, str]):
     def __init__(self, conversation: SlackConversation):
         super().__init__()
@@ -165,8 +177,7 @@ class SlackConversation(SlackMessageBuffer):
         super().__init__()
         self._workspace = workspace
         self._info = info
-        latest = info.get("latest")
-        self._latest = SlackTs(latest if isinstance(latest, str) else "0.0")
+        self._latest = SlackTs(latest_ts_from_info(info))
         self._is_joined: bool = False
         self._members: Optional[List[str]] = None
         self._im_user: Optional[SlackUser] = None
@@ -703,7 +714,7 @@ class SlackConversation(SlackMessageBuffer):
         # TODO: Remove old messages
         self._add_or_update_message(message)
 
-        if message.ts > self._latest:
+        if message.ts > self._latest and self.should_display_message(message):
             self._latest = message.ts
             if self.buffer_pointer:
                 weechat.buffer_set(
