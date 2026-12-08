@@ -641,7 +641,9 @@ class SlackMessage:
         else:
             assert_never(priority)
 
-    async def tags(self, context: MessageContext, backlog: bool) -> str:
+    async def tags(
+        self, context: MessageContext, backlog: bool, log: Optional[bool] = None
+    ) -> str:
         nick = await self.nick()
         tags = [f"{ts_tag_prefix}{self.ts}", f"nick_{nick.raw_nick}"]
 
@@ -673,7 +675,8 @@ class SlackMessage:
             log_tags = ["log1"]
 
         if backlog:
-            tags += ["no_highlight", "notify_none", "logger_backlog", "no_log"]
+            tags += ["no_highlight", "notify_none", "logger_backlog"]
+            tags.append(log_tags[0] if log else "no_log")
         else:
             if self.is_self_msg:
                 log_tags += ["notify_none", "no_highlight"]
@@ -682,6 +685,9 @@ class SlackMessage:
                 if notify_tag:
                     log_tags.append(notify_tag)
 
+            if log is False:
+                # no_log must come before the log level tag to take effect
+                tags += ["logger_backlog", "no_log"]
             tags += log_tags
 
         return ",".join(tags)

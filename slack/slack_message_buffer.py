@@ -210,6 +210,10 @@ class SlackMessageBuffer(SlackBuffer):
     def last_read(self) -> SlackTs:
         raise NotImplementedError()
 
+    @property
+    def last_logged_key(self) -> str:
+        return f"{self.workspace.id}.{self.conversation.id}"
+
     @abstractmethod
     def get_name_and_buffer_props(self) -> Tuple[str, Dict[str, str]]:
         raise NotImplementedError()
@@ -328,7 +332,24 @@ class SlackMessageBuffer(SlackBuffer):
 
         rendered = await message.render(self.context)
         backlog = message.ts <= self.last_read
-        tags = await message.tags(self.context, backlog)
+        log = None
+        log_unread_history = shared.config.look.log_unread_history.value
+        if log_unread_history != "always":
+            last_logged = shared.last_logged.get(self.last_logged_key)
+            if last_logged is not None and message.ts <= SlackTs(last_logged):
+                log = False
+            else:
+                if (
+                    log_unread_history == "never"
+                    and message.ts.major < shared.start_time
+                ):
+                    log = False
+                elif backlog:
+                    # already read, but not logged before
+                    log = True
+                shared.last_logged[self.last_logged_key] = message.ts
+                shared.last_logged_changed = True
+        tags = await message.tags(self.context, backlog, log)
         if message.ts in self.hotlist_tss:
             tags += ",notify_none"
         weechat.prnt_date_tags(self.buffer_pointer, message.ts.major, tags, rendered)

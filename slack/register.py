@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import json
+import os
+import time
+
 import weechat
 
 from slack.commands import register_commands
 from slack.completions import register_completions
 from slack.config import SlackConfig
+from slack.log import print_error
 from slack.shared import shared
 from slack.slack_emoji import load_standard_emojis
 from slack.slack_message_buffer import SlackMessageBuffer
@@ -16,9 +21,51 @@ SCRIPT_LICENSE = "MIT"
 SCRIPT_DESC = "Extends weechat for typing notification/search/etc on slack.com"
 
 
+def last_logged_path() -> str:
+    weechat_dir = weechat.info_get("weechat_data_dir", "") or weechat.info_get(
+        "weechat_dir", ""
+    )
+    return os.path.join(weechat_dir, "slack_last_logged.json")
+
+
+def load_last_logged():
+    try:
+        with open(last_logged_path()) as f:
+            loaded: object = json.load(f)
+    except (OSError, ValueError):
+        loaded = {}
+    if isinstance(loaded, dict) and all(
+        isinstance(key, str) and isinstance(value, str)
+        for key, value in loaded.items()  # pyright: ignore [reportUnknownVariableType]
+    ):
+        shared.last_logged = loaded  # pyright: ignore [reportUnknownMemberType]
+    else:
+        print_error(f"Ignoring invalid {last_logged_path()}")
+        shared.last_logged = {}
+
+
+def save_last_logged():
+    if shared.last_logged_changed:
+        tmp_path = last_logged_path() + ".tmp"
+        try:
+            with open(tmp_path, "w") as f:
+                json.dump(shared.last_logged, f)
+            os.replace(tmp_path, last_logged_path())
+        except OSError as e:
+            print_error(f"Failed to save {last_logged_path()}: {e}")
+        # Don't retry every minute; the next change saves it again
+        shared.last_logged_changed = False
+
+
+def timer_save_last_logged_cb(data: str, remaining_calls: int) -> int:
+    save_last_logged()
+    return weechat.WEECHAT_RC_OK
+
+
 def shutdown_cb():
     shared.script_is_unloading = True
     weechat.config_write(shared.config.weechat_config.pointer)
+    save_last_logged()
     return weechat.WEECHAT_RC_OK
 
 
@@ -147,6 +194,8 @@ def register():
         shared.weechat_version = int(weechat.info_get("version_number", "") or 0)
         shared.current_buffer_pointer = weechat.current_buffer()
         shared.standard_emojis = load_standard_emojis()
+        shared.start_time = int(time.time())
+        load_last_logged()
         shared.standard_emojis_inverse = {
             value["unicode"]: value for value in shared.standard_emojis.values()
         }
@@ -174,5 +223,8 @@ def register():
         weechat.hook_signal("typing_self_*", get_callback_name(typing_self_cb), "")
         weechat.hook_timer(20000, 0, 0, get_callback_name(timer_tickle_cb), "")
         weechat.hook_timer(5000, 0, 0, get_callback_name(ws_ping_cb), "")
+        weechat.hook_timer(
+            60000, 0, 0, get_callback_name(timer_save_last_logged_cb), ""
+        )
 
         run_async(init_async())

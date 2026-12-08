@@ -241,6 +241,23 @@ class SlackConfigSectionLook:
             True,
         )
 
+        self.load_history_on_connect = WeeChatOption(
+            self._section,
+            "load_history_on_connect",
+            "load the history of all open conversations after connecting, instead of only the ones with unread messages, so messages received while disconnected are printed and logged even if they are already read; this makes connecting slower",
+            False,
+        )
+
+        self.log_unread_history: WeeChatOption[Literal["always", "once", "never"]] = (
+            WeeChatOption(
+                self._section,
+                "log_unread_history",
+                "write unread messages from the history to the log file; unread messages are printed every time the history of a conversation is loaded: always = log them every time, and don't log messages that are already read; once = log each message once, whether it's read or not (the last logged message of each conversation is stored in slack_last_logged.json in the WeeChat data directory); never = like once, but don't log messages from before the script was loaded",
+                "always",
+                string_values=("always", "once", "never"),
+            )
+        )
+
         self.muted_conversations_notify: WeeChatOption[
             Literal["none", "personal_highlights", "all_highlights", "all"]
         ] = WeeChatOption(

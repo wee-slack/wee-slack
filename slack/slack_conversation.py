@@ -88,6 +88,10 @@ def hash_from_ts(ts: SlackTs) -> str:
     return sha1_hex(str(ts))
 
 
+# Most messages fetched to fill the log since the last logged message
+max_history_gap_messages = 1000
+
+
 class SlackConversationMessageHashes(Dict[SlackTs, str]):
     def __init__(self, conversation: SlackConversation):
         super().__init__()
@@ -463,7 +467,25 @@ class SlackConversation(SlackMessageBuffer):
                 self, self.last_printed_ts, inclusive=False
             )
         else:
-            return await self.api.fetch_conversations_history(self)
+            history = await self.api.fetch_conversations_history(self)
+            last_logged = shared.last_logged.get(self.last_logged_key)
+            if (
+                shared.config.look.log_unread_history.value == "once"
+                and not self._messages
+                and last_logged is not None
+                and history["has_more"]
+                and history["messages"]
+                and SlackTs(history["messages"][-1]["ts"]) > SlackTs(last_logged)
+            ):
+                # There are more messages since the last logged message than
+                # fit in one page, so fetch them to not leave a gap in the log
+                return await self.api.fetch_conversations_history_after(
+                    self,
+                    SlackTs(last_logged),
+                    inclusive=False,
+                    limit=max_history_gap_messages,
+                )
+            return history
 
     async def set_hotlist(self):
         if self.last_printed_ts is not None:

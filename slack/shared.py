@@ -46,6 +46,9 @@ class Shared:
         self.highlight_tag = "highlight"
         self.debug_buffer_pointer: Optional[str] = None
         self.script_is_unloading = False
+        self.start_time = 0
+        self.last_logged: Dict[str, str] = {}
+        self.last_logged_changed = False
 
 
 shared = Shared()
