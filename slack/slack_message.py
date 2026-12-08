@@ -597,12 +597,19 @@ class SlackMessage:
             and shared.config.look.muted_conversations_notify.value == "none"
         ):
             return MessagePriority.NONE
-        elif self.should_highlight(
+
+        notify_level = self.conversation.notify_level
+        if self.should_highlight(
             only_personal=(
                 self.muted
                 and shared.config.look.muted_conversations_notify.value
                 == "personal_highlights"
             )
+        ) and not (
+            shared.config.look.slack_notify_levels.value
+            and context != "thread"
+            and notify_level == "nothing"
+            and not self.muted
         ):
             return MessagePriority.HIGHLIGHT
         elif (
@@ -618,7 +625,18 @@ class SlackMessage:
             "group_leave",
         ]:
             return MessagePriority.LOW
-        elif self.conversation.buffer_type == "private":
+        elif (
+            not shared.config.look.slack_notify_levels.value
+            or context == "thread"
+            or self.muted
+        ):
+            if self.conversation.buffer_type == "private":
+                return MessagePriority.PRIVATE
+            else:
+                return MessagePriority.MESSAGE
+        elif notify_level == "everything" or (
+            notify_level == "mentions_dms" and self.conversation.type == "im"
+        ):
             return MessagePriority.PRIVATE
         else:
             return MessagePriority.MESSAGE
