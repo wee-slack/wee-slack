@@ -22,7 +22,16 @@ async def acquire_request_slot():
     while active_requests >= shared.config.look.max_concurrent_requests.value:
         future = Future[object]()
         waiting_requests.append(future)
-        await future
+        try:
+            await future
+        finally:
+            # If the task is cancelled while waiting, don't let a released slot
+            # be given to it
+            if not future.done():
+                if future in waiting_requests:
+                    waiting_requests.remove(future)
+                shared.active_futures.pop(future.id, None)
+                shared.active_tasks.pop(future.id, None)
     active_requests += 1
 
 

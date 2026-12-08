@@ -246,6 +246,7 @@ class SlackConfigSectionLook:
             "max_concurrent_requests",
             "maximum number of requests to Slack that are in progress at the same time; further requests wait until one has finished",
             20,
+            min_value=1,
         )
 
         self.muted_conversations_notify: WeeChatOption[
