@@ -329,10 +329,9 @@ else:
     cookie_value = cookie_d_value
 
 if local_config:
+    # Enterprise Grid workspaces need the org-level token, so list the org instead
     teams = [
-        team
-        for team in local_config["teams"].values()
-        if not team["id"].startswith("E")
+        team for team in local_config["teams"].values() if "enterprise_id" not in team
     ]
 else:
     teams = [
