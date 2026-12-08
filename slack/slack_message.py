@@ -625,7 +625,11 @@ class SlackMessage:
             "group_leave",
         ]:
             return MessagePriority.LOW
-        elif not shared.config.look.slack_notify_levels.value or context == "thread":
+        elif (
+            not shared.config.look.slack_notify_levels.value
+            or context == "thread"
+            or self.muted
+        ):
             if self.conversation.buffer_type == "private":
                 return MessagePriority.PRIVATE
             else:

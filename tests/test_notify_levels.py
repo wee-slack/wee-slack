@@ -117,3 +117,17 @@ def test_priority_muted_takes_precedence(
     assert message(channel_public, "hello").priority("conversation") == (
         MessagePriority.NONE
     )
+
+
+def test_priority_muted_all_ignores_level(
+    workspace: SlackWorkspace, channel_public: SlackConversation
+):
+    shared.config.look.slack_notify_levels.value = True
+    shared.config.look.muted_conversations_notify.value = "all"
+    try:
+        set_prefs(workspace, "mentions_dms", "everything", muted=True)
+        assert message(channel_public, "hello").priority("conversation") == (
+            MessagePriority.MESSAGE
+        )
+    finally:
+        shared.config.look.muted_conversations_notify.value = "personal_highlights"
