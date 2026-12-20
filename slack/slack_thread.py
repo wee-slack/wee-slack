@@ -123,7 +123,7 @@ class SlackThread(SlackMessageBuffer):
 
         return did_print
 
-    async def mark_read(self):
+    async def mark_read(self, ts: Optional[SlackTs] = None):
         # subscriptions.thread.mark is only available for session tokens
         if self.workspace.token_type != "session":
             return
@@ -132,7 +132,7 @@ class SlackThread(SlackMessageBuffer):
         if not self.parent.subscribed:
             return
 
-        last_read_line_ts = self.last_read_line_ts()
+        last_read_line_ts = ts or self.last_read_line_ts()
         if last_read_line_ts and last_read_line_ts != self.last_read:
             await self.api.subscriptions_thread_mark(
                 self.parent.conversation, self.parent.ts, last_read_line_ts

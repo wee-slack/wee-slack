@@ -359,7 +359,7 @@ class SlackMessageBuffer(SlackBuffer):
                 line = weechat.hdata_move(weechat.hdata_get("line"), line, -1)
 
     @abstractmethod
-    async def mark_read(self) -> None:
+    async def mark_read(self, ts: Optional[SlackTs] = None) -> None:
         raise NotImplementedError()
 
     def set_unread_and_hotlist(self):
@@ -567,6 +567,9 @@ class SlackMessageBuffer(SlackBuffer):
             if self._should_update_server_on_buffer_close is not None
             else shared.config.look.leave_channel_on_buffer_close.value
         )
+        # Closing the buffer being viewed doesn't switch away from it first
+        if buffer == shared.current_buffer_pointer and self.last_printed_ts:
+            run_async(self.mark_read(self.last_printed_ts))
         run_async(self._buffer_close(update_server=update_server))
         self._should_update_server_on_buffer_close = None
         return weechat.WEECHAT_RC_OK

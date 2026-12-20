@@ -830,10 +830,10 @@ class SlackConversation(SlackMessageBuffer):
 
         return did_print
 
-    async def mark_read(self):
+    async def mark_read(self, ts: Optional[SlackTs] = None):
         if not self._is_joined:
             return
-        last_read_line_ts = self.last_read_line_ts()
+        last_read_line_ts = ts or self.last_read_line_ts()
         if last_read_line_ts and last_read_line_ts != self.last_read:
             await self.api.conversations_mark(self, last_read_line_ts)
 
